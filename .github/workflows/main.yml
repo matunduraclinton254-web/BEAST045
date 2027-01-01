@@ -1,60 +1,52 @@
-name: BEAST 045 - Android APK
+
+name: BEAST 045 APK Builder
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [main]
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
-      - name: Download project files
+      - name: Checkout project
         uses: actions/checkout@v4
 
-      - name: Find Android project ZIP
+      - name: Extract Android project
         run: |
-          ZIP=$(find . -maxdepth 1 -type f -iname 'BEAST045_Android_Starter*.zip' | head -n 1)
-          if [ -z "$ZIP" ]; then
-            echo "Android project ZIP not found!"
-            exit 1
-          fi
-          echo "Found: $ZIP"
+          ZIP=$(find . -maxdepth 1 -iname 'BEAST045_Android_Starter*.zip' | head -n 1)
+          test -n "$ZIP"
           unzip -q "$ZIP" -d android-src
           test -f android-src/app/build.gradle.kts
 
-      - name: Set up Java 17
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 35
+      - name: Install Android SDK
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
-          yes | sdkmanager --licenses || true
+          SDK="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$SDK" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          yes | "$SDK" --licenses || true
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build BEAST 045 APK
+      - name: Build APK
         run: gradle --no-daemon -p android-src assembleDebug
 
-      - name: Save APK
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: BEAST045-ANDROID-APK
+          name: BEAST045-APK
           path: android-src/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 7
